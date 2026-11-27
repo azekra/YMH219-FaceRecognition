@@ -1,0 +1,71 @@
+using OpenCvSharp;
+using YMH219_FaceRecognition.Models;
+
+namespace YMH219_FaceRecognition.Services;
+
+public sealed class FaceDetectionService : IDisposable
+{
+    private readonly CascadeClassifier _faceCascade;
+    private bool _disposed;
+
+    public FaceDetectionService(string cascadeFilePath)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(cascadeFilePath);
+
+        if (!File.Exists(cascadeFilePath))
+        {
+            throw new FileNotFoundException("The face detection cascade model was not found.", cascadeFilePath);
+        }
+
+        var classifier = new CascadeClassifier(cascadeFilePath);
+        if (classifier.Empty())
+        {
+            classifier.Dispose();
+            throw new InvalidDataException("The face detection cascade model could not be loaded.");
+        }
+
+        _faceCascade = classifier;
+    }
+
+    public IReadOnlyList<FaceDetectionResult> DetectFaces(string imageFilePath)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        ArgumentException.ThrowIfNullOrWhiteSpace(imageFilePath);
+
+        if (!File.Exists(imageFilePath))
+        {
+            throw new FileNotFoundException("The image file was not found.", imageFilePath);
+        }
+
+        using var image = Cv2.ImRead(imageFilePath, ImreadModes.Color);
+        if (image.Empty())
+        {
+            throw new InvalidDataException("The selected file could not be read as an image.");
+        }
+
+        using var grayscale = new Mat();
+        Cv2.CvtColor(image, grayscale, ColorConversionCodes.BGR2GRAY);
+        Cv2.EqualizeHist(grayscale, grayscale);
+
+        var detectedFaces = _faceCascade.DetectMultiScale(
+            grayscale,
+            scaleFactor: 1.1,
+            minNeighbors: 5,
+            flags: HaarDetectionTypes.ScaleImage,
+            minSize: new OpenCvSharp.Size(30, 30));
+
+        return detectedFaces.Select(bounds => new FaceDetectionResult(bounds)).ToArray();
+    }
+
+    public void Dispose()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _faceCascade.Dispose();
+        _disposed = true;
+        GC.SuppressFinalize(this);
+    }
+}
