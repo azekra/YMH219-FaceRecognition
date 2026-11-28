@@ -38,13 +38,35 @@ public sealed class FaceDetectionService : IDisposable
         }
 
         using var image = Cv2.ImRead(imageFilePath, ImreadModes.Color);
+        return DetectFaces(image);
+    }
+
+    public IReadOnlyList<FaceDetectionResult> DetectFaces(Mat image)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        ArgumentNullException.ThrowIfNull(image);
+
         if (image.Empty())
         {
-            throw new InvalidDataException("The selected file could not be read as an image.");
+            throw new InvalidDataException("The frame does not contain a readable image.");
         }
 
         using var grayscale = new Mat();
-        Cv2.CvtColor(image, grayscale, ColorConversionCodes.BGR2GRAY);
+        switch (image.Channels())
+        {
+            case 1:
+                image.CopyTo(grayscale);
+                break;
+            case 3:
+                Cv2.CvtColor(image, grayscale, ColorConversionCodes.BGR2GRAY);
+                break;
+            case 4:
+                Cv2.CvtColor(image, grayscale, ColorConversionCodes.BGRA2GRAY);
+                break;
+            default:
+                throw new InvalidDataException("The image has an unsupported color format.");
+        }
+
         Cv2.EqualizeHist(grayscale, grayscale);
 
         var detectedFaces = _faceCascade.DetectMultiScale(
