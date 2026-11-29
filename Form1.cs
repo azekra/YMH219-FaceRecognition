@@ -10,59 +10,55 @@ namespace YMH219_FaceRecognition
         private readonly System.Windows.Forms.Timer _cameraTimer = new() { Interval = 33 };
         private FaceRecognitionService? _recognitionService;
         private VideoCapture? _capture;
-        private string? _cascadeFilePath;
         private string? _datasetFolderPath;
+        private string? _referenceImagePath;
+        private string? _comparisonImagePath;
+        private bool _referenceFaceSaved;
 
         public Form1()
         {
             InitializeComponent();
 
-            selectCascadeButton.Click += SelectCascadeButton_Click;
             selectDatasetButton.Click += SelectDatasetButton_Click;
             trainButton.Click += TrainButton_Click;
-            selectImageButton.Click += SelectImageButton_Click;
+            selectImageButton.Click += SelectReferenceImageButton_Click;
+            saveReferenceButton.Click += SaveReferenceButton_Click;
+            selectComparisonImageButton.Click += SelectComparisonImageButton_Click;
+            compareImagesButton.Click += CompareImagesButton_Click;
+            referenceNameTextBox.TextChanged += ReferenceNameTextBox_TextChanged;
             startCameraButton.Click += StartCameraButton_Click;
             stopCameraButton.Click += StopCameraButton_Click;
 
             selectDatasetButton.Enabled = false;
             trainButton.Enabled = false;
-            selectImageButton.Enabled = false;
+            saveReferenceButton.Enabled = false;
+            compareImagesButton.Enabled = false;
+            referenceNameTextBox.Enabled = false;
             startCameraButton.Enabled = false;
             stopCameraButton.Enabled = false;
             _cameraTimer.Tick += CameraTimer_Tick;
             FormClosed += Form1_FormClosed;
+            InitializeRecognitionService();
         }
 
-        private void SelectCascadeButton_Click(object? sender, EventArgs e)
+        private void InitializeRecognitionService()
         {
-            using var dialog = new OpenFileDialog
-            {
-                CheckFileExists = true,
-                Filter = "Haar cascade XML (*.xml)|*.xml|All files (*.*)|*.*",
-                Title = "Select a face detection cascade model"
-            };
-
-            if (dialog.ShowDialog(this) != DialogResult.OK)
-            {
-                return;
-            }
-
             try
             {
-                var newService = new FaceRecognitionService(dialog.FileName);
-                StopCamera();
-                _recognitionService?.Dispose();
-                _recognitionService = newService;
-                _cascadeFilePath = dialog.FileName;
+                _recognitionService = new FaceRecognitionService();
+                referenceNameTextBox.Enabled = true;
                 selectDatasetButton.Enabled = true;
-                selectImageButton.Enabled = true;
                 startCameraButton.Enabled = true;
                 UpdateTrainingAvailability();
-                statusLabel.Text = $"Cascade model loaded: {Path.GetFileName(_cascadeFilePath)}";
+                UpdateComparisonAvailability();
+                comparisonResultLabel.Text = "Add image 1, enter a name, and save the face before comparing.";
+                comparisonResultLabel.ForeColor = Color.SteelBlue;
+                statusLabel.Text = "Face detector ready. Add image 1 to begin.";
                 trainingSummaryLabel.Text = "Choose a local sample folder and train at least two labels for recognition.";
             }
             catch (Exception exception)
             {
+                statusLabel.Text = "The bundled face detector could not be loaded.";
                 ShowError(exception);
             }
         }
@@ -105,16 +101,15 @@ namespace YMH219_FaceRecognition
             }
         }
 
-        private void SelectImageButton_Click(object? sender, EventArgs e)
+        private void SelectReferenceImageButton_Click(object? sender, EventArgs e)
         {
-            using var dialog = new OpenFileDialog
+            var imagePath = SelectImagePath("Select the reference image");
+            if (imagePath is null)
             {
-                CheckFileExists = true,
-                Filter = "Image files|*.bmp;*.jpeg;*.jpg;*.png;*.tif;*.tiff|All files (*.*)|*.*",
-                Title = "Select an image for local face analysis"
-            };
+                return;
+            }
 
-            if (dialog.ShowDialog(this) != DialogResult.OK)
+            if (!EnsureRecognitionService())
             {
                 return;
             }
@@ -122,21 +117,186 @@ namespace YMH219_FaceRecognition
             StopCamera();
             try
             {
-                using var image = Cv2.ImRead(dialog.FileName, ImreadModes.Color);
-                if (image.Empty())
+                var (image, faces) = ReadImageAndDetectFaces(imagePath);
+                using (image)
                 {
-                    throw new InvalidDataException("The selected file could not be read as an image.");
+                    DisplayDetections(imagePreview, image, faces);
                 }
 
-                var results = _recognitionService!.Recognize(image);
-                DisplayFrame(image, results);
-                statusLabel.Text = results.Count == 0
-                    ? "No faces were detected in the selected image."
-                    : $"Detected {results.Count} face(s) in {Path.GetFileName(dialog.FileName)}.";
+                if (faces.Count == 0)
+                {
+                    _referenceImagePath = null;
+                    _referenceFaceSaved = false;
+                    comparisonResultLabel.Text = "Image 1 is displayed, but no face was detected. Try a clear, front-facing photo.";
+                    comparisonResultLabel.ForeColor = Color.Firebrick;
+                    statusLabel.Text = $"Displayed {Path.GetFileName(imagePath)}; no face was detected.";
+                    UpdateComparisonAvailability();
+                    return;
+                }
+
+                _referenceImagePath = imagePath;
+                _referenceFaceSaved = false;
+                comparisonResultLabel.Text = "Face detected in image 1. Enter a name and select Save face.";
+                comparisonResultLabel.ForeColor = Color.SteelBlue;
+                statusLabel.Text = $"Detected {faces.Count} face(s) in reference image {Path.GetFileName(imagePath)}.";
+                UpdateComparisonAvailability();
             }
             catch (Exception exception)
             {
-                ShowError(exception);
+                ShowComparisonError(exception);
+            }
+        }
+
+        private void SelectComparisonImageButton_Click(object? sender, EventArgs e)
+        {
+            var imagePath = SelectImagePath("Select the image to compare");
+            if (imagePath is null)
+            {
+                return;
+            }
+
+            if (!EnsureRecognitionService())
+            {
+                return;
+            }
+
+            StopCamera();
+            try
+            {
+                var (image, faces) = ReadImageAndDetectFaces(imagePath);
+                using (image)
+                {
+                    DisplayDetections(comparisonImagePreview, image, faces);
+                }
+
+                if (faces.Count == 0)
+                {
+                    _comparisonImagePath = null;
+                    comparisonResultLabel.Text = "Image 2 is displayed, but no face was detected. Try a clear, front-facing photo.";
+                    comparisonResultLabel.ForeColor = Color.Firebrick;
+                    statusLabel.Text = $"Displayed {Path.GetFileName(imagePath)}; no face was detected.";
+                    UpdateComparisonAvailability();
+                    return;
+                }
+
+                _comparisonImagePath = imagePath;
+                comparisonResultLabel.Text = _referenceFaceSaved
+                    ? "Face detected in image 2. Select Compare."
+                    : "Face detected in image 2. Save the reference face, then compare.";
+                comparisonResultLabel.ForeColor = Color.SteelBlue;
+                statusLabel.Text = $"Detected {faces.Count} face(s) in comparison image {Path.GetFileName(imagePath)}.";
+                UpdateComparisonAvailability();
+            }
+            catch (Exception exception)
+            {
+                ShowComparisonError(exception);
+            }
+        }
+
+        private void SaveReferenceButton_Click(object? sender, EventArgs e)
+        {
+            if (_referenceImagePath is null || _recognitionService is null)
+            {
+                return;
+            }
+
+            try
+            {
+                using var image = ImageFileLoader.LoadColor(_referenceImagePath);
+                var savedName = _recognitionService.SaveReferenceFace(referenceNameTextBox.Text, image);
+                _referenceFaceSaved = true;
+                comparisonResultLabel.Text = $"Saved face features for {savedName} in memory. They are cleared when the app closes.";
+                comparisonResultLabel.ForeColor = Color.SeaGreen;
+                statusLabel.Text = "Reference face saved successfully.";
+                UpdateComparisonAvailability();
+                MessageBox.Show(this, $"The face for {savedName} was saved in memory.", "Face saved", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
+            catch (Exception exception)
+            {
+                ShowComparisonError(exception);
+            }
+        }
+
+        private void CompareImagesButton_Click(object? sender, EventArgs e)
+        {
+            if (_comparisonImagePath is null || _recognitionService is null || !_referenceFaceSaved)
+            {
+                return;
+            }
+
+            try
+            {
+                using var image = ImageFileLoader.LoadColor(_comparisonImagePath);
+                var result = _recognitionService.CompareWithReference(image);
+                var faceLabel = result.IsMatch ? result.PersonName : "Not a match";
+                DisplayFrame(
+                    comparisonImagePreview,
+                    image,
+                    [new FaceRecognitionResult(result.ComparedFaceBounds, faceLabel, result.SimilarityPercent)]);
+
+                comparisonResultLabel.Text = result.IsMatch
+                    ? $"MATCH — {result.PersonName} — {result.SimilarityPercent:F0}% similarity (approximate)"
+                    : $"NO MATCH — {result.SimilarityPercent:F0}% similarity (approximate)";
+                comparisonResultLabel.ForeColor = result.IsMatch ? Color.SeaGreen : Color.Firebrick;
+                statusLabel.Text = "Image comparison completed locally.";
+            }
+            catch (Exception exception)
+            {
+                ShowComparisonError(exception);
+            }
+        }
+
+        private void ReferenceNameTextBox_TextChanged(object? sender, EventArgs e)
+        {
+            _referenceFaceSaved = false;
+            UpdateComparisonAvailability();
+        }
+
+        private string? SelectImagePath(string title)
+        {
+            using var dialog = new OpenFileDialog
+            {
+                CheckFileExists = true,
+                Filter = "Image files|*.avif;*.bmp;*.jpeg;*.jpg;*.png;*.tif;*.tiff|All files (*.*)|*.*",
+                Title = title
+            };
+
+            return dialog.ShowDialog(this) == DialogResult.OK ? dialog.FileName : null;
+        }
+
+        private bool EnsureRecognitionService()
+        {
+            if (_recognitionService is not null)
+            {
+                return true;
+            }
+
+            statusLabel.Text = "The bundled face detector is unavailable. Rebuild or reinstall the application.";
+            return false;
+        }
+
+        private (Mat Image, IReadOnlyList<FaceDetectionResult> Faces) ReadImageAndDetectFaces(string imagePath)
+        {
+            if (_recognitionService is null)
+            {
+                throw new InvalidOperationException("Select a cascade XML model before loading images.");
+            }
+
+            var image = ImageFileLoader.LoadColor(imagePath);
+            try
+            {
+                var faces = _recognitionService.DetectFaces(image);
+                if (faces.Count == 0)
+                {
+                    throw new InvalidDataException("No face was detected in the selected image. Choose a clear, front-facing photo.");
+                }
+
+                return (image, faces);
+            }
+            catch
+            {
+                image.Dispose();
+                throw;
             }
         }
 
@@ -145,7 +305,24 @@ namespace YMH219_FaceRecognition
             trainButton.Enabled = _recognitionService is not null && _datasetFolderPath is not null;
         }
 
-        private void DisplayFrame(Mat frame, IReadOnlyList<FaceRecognitionResult> results)
+        private void UpdateComparisonAvailability()
+        {
+            saveReferenceButton.Enabled =
+                _recognitionService is not null &&
+                _referenceImagePath is not null &&
+                !string.IsNullOrWhiteSpace(referenceNameTextBox.Text);
+            compareImagesButton.Enabled = _referenceFaceSaved && _comparisonImagePath is not null;
+        }
+
+        private void DisplayDetections(PictureBox preview, Mat frame, IReadOnlyList<FaceDetectionResult> faces)
+        {
+            var results = faces
+                .Select(face => new FaceRecognitionResult(face.Bounds, "Face", 0))
+                .ToArray();
+            DisplayFrame(preview, frame, results);
+        }
+
+        private void DisplayFrame(PictureBox preview, Mat frame, IReadOnlyList<FaceRecognitionResult> results)
         {
             if (!Cv2.ImEncode(".bmp", frame, out var encodedImage))
             {
@@ -184,9 +361,23 @@ namespace YMH219_FaceRecognition
                 throw;
             }
 
-            var previousImage = imagePreview.Image;
-            imagePreview.Image = displayImage;
+            var previousImage = preview.Image;
+            preview.Image = displayImage;
             previousImage?.Dispose();
+        }
+
+        private static void ClearPreview(PictureBox preview)
+        {
+            var previousImage = preview.Image;
+            preview.Image = null;
+            previousImage?.Dispose();
+        }
+
+        private void ShowComparisonError(Exception exception)
+        {
+            comparisonResultLabel.Text = exception.Message;
+            comparisonResultLabel.ForeColor = Color.Firebrick;
+            ShowError(exception);
         }
 
         private void ShowError(Exception exception)
@@ -212,7 +403,7 @@ namespace YMH219_FaceRecognition
                 }
 
                 var results = _recognitionService.Recognize(frame);
-                DisplayFrame(frame, results);
+                DisplayFrame(imagePreview, frame, results);
                 statusLabel.Text = $"Camera running locally — {results.Count} face(s) detected.";
             }
             catch (Exception exception)
@@ -305,6 +496,7 @@ namespace YMH219_FaceRecognition
             _cameraTimer.Dispose();
             _recognitionService?.Dispose();
             imagePreview.Image?.Dispose();
+            comparisonImagePreview.Image?.Dispose();
         }
     }
 }

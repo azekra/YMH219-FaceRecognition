@@ -10,16 +10,17 @@ public sealed class FaceRecognitionService : IDisposable
     private const double UnknownThreshold = 50;
     private static readonly HashSet<string> SupportedExtensions = new(StringComparer.OrdinalIgnoreCase)
     {
-        ".bmp", ".jpeg", ".jpg", ".png", ".tif", ".tiff"
+        ".avif", ".bmp", ".jpeg", ".jpg", ".png", ".tif", ".tiff"
     };
 
     private readonly FaceDetectionService _faceDetector;
     private List<FaceSample> _samples = [];
+    private FaceSample? _referenceSample;
     private bool _disposed;
 
-    public FaceRecognitionService(string cascadeFilePath)
+    public FaceRecognitionService()
     {
-        _faceDetector = new FaceDetectionService(cascadeFilePath);
+        _faceDetector = new FaceDetectionService();
     }
 
     public (int LabelCount, int SampleCount, int SkippedImageCount) Train(string datasetRootPath)
@@ -41,22 +42,29 @@ public sealed class FaceRecognitionService : IDisposable
             foreach (var imagePath in Directory.EnumerateFiles(labelDirectory)
                          .Where(path => SupportedExtensions.Contains(Path.GetExtension(path))))
             {
-                using var image = Cv2.ImRead(imagePath, ImreadModes.Color);
-                if (image.Empty())
+                Mat image;
+                try
+                {
+                    image = ImageFileLoader.LoadColor(imagePath);
+                }
+                catch (InvalidDataException)
                 {
                     skippedImageCount++;
                     continue;
                 }
 
-                var faces = _faceDetector.DetectFaces(image);
-                if (faces.Count == 0)
+                using (image)
                 {
-                    skippedImageCount++;
-                    continue;
-                }
+                    var faces = _faceDetector.DetectFaces(image);
+                    if (faces.Count == 0)
+                    {
+                        skippedImageCount++;
+                        continue;
+                    }
 
-                var faceBounds = faces.MaxBy(face => face.Bounds.Width * face.Bounds.Height)!.Bounds;
-                candidateSamples.Add(new FaceSample(label, ExtractFeatures(image, faceBounds)));
+                    var faceBounds = faces.MaxBy(face => face.Bounds.Width * face.Bounds.Height)!.Bounds;
+                    candidateSamples.Add(new FaceSample(label, ExtractFeatures(image, faceBounds)));
+                }
             }
         }
 
@@ -79,6 +87,63 @@ public sealed class FaceRecognitionService : IDisposable
         return _faceDetector.DetectFaces(frame)
             .Select(face => RecognizeFace(frame, face.Bounds))
             .ToArray();
+    }
+
+    public IReadOnlyList<FaceDetectionResult> DetectFaces(Mat image)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        ArgumentNullException.ThrowIfNull(image);
+        return _faceDetector.DetectFaces(image);
+    }
+
+    public string SaveReferenceFace(string label, Mat image)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        ArgumentException.ThrowIfNullOrWhiteSpace(label);
+        ArgumentNullException.ThrowIfNull(image);
+
+        var normalizedLabel = label.Trim();
+        if (normalizedLabel.Length == 0)
+        {
+            throw new ArgumentException("Enter a name before saving the face.", nameof(label));
+        }
+
+        var faceBounds = FindLargestFace(image);
+        _referenceSample = new FaceSample(normalizedLabel, ExtractFeatures(image, faceBounds));
+        return normalizedLabel;
+    }
+
+    public FaceComparisonResult CompareWithReference(Mat image)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        ArgumentNullException.ThrowIfNull(image);
+
+        if (_referenceSample is null)
+        {
+            throw new InvalidOperationException("Save a face from image 1 before comparing.");
+        }
+
+        var faceBounds = FindLargestFace(image);
+        var features = ExtractFeatures(image, faceBounds);
+        var distance = ChiSquareDistance(features, _referenceSample.Features);
+        var similarity = Math.Clamp((1 - distance / 64) * 100, 0, 100);
+
+        return new FaceComparisonResult(
+            _referenceSample.Label,
+            similarity >= UnknownThreshold,
+            similarity,
+            faceBounds);
+    }
+
+    private Rect FindLargestFace(Mat image)
+    {
+        var faces = _faceDetector.DetectFaces(image);
+        if (faces.Count == 0)
+        {
+            throw new InvalidDataException("No face was detected in the selected image. Choose a clear, front-facing photo.");
+        }
+
+        return faces.MaxBy(face => face.Bounds.Width * face.Bounds.Height)!.Bounds;
     }
 
     private FaceRecognitionResult RecognizeFace(Mat image, Rect bounds)
@@ -189,6 +254,7 @@ public sealed class FaceRecognitionService : IDisposable
 
         _faceDetector.Dispose();
         _samples.Clear();
+        _referenceSample = null;
         _disposed = true;
         GC.SuppressFinalize(this);
     }

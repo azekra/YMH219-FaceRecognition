@@ -5,16 +5,19 @@ namespace YMH219_FaceRecognition.Services;
 
 public sealed class FaceDetectionService : IDisposable
 {
+    private const string CascadeFileName = "haarcascade_frontalface_default.xml";
     private readonly CascadeClassifier _faceCascade;
     private bool _disposed;
 
-    public FaceDetectionService(string cascadeFilePath)
+    public FaceDetectionService()
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(cascadeFilePath);
+        var cascadeFilePath = Path.Combine(AppContext.BaseDirectory, "Models", CascadeFileName);
 
         if (!File.Exists(cascadeFilePath))
         {
-            throw new FileNotFoundException("The face detection cascade model was not found.", cascadeFilePath);
+            throw new FileNotFoundException(
+                "The bundled face detector is missing. Rebuild or reinstall the application files.",
+                cascadeFilePath);
         }
 
         var classifier = new CascadeClassifier(cascadeFilePath);
@@ -37,7 +40,7 @@ public sealed class FaceDetectionService : IDisposable
             throw new FileNotFoundException("The image file was not found.", imageFilePath);
         }
 
-        using var image = Cv2.ImRead(imageFilePath, ImreadModes.Color);
+        using var image = ImageFileLoader.LoadColor(imageFilePath);
         return DetectFaces(image);
     }
 
