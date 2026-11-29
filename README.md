@@ -1,75 +1,89 @@
-# YMH219-FaceRecognition
+# 👤 YMH219 - FaceRecognition
 
-## Proje ve amaç
+**Nesne Tabanlı Programlama (YMH 219)** dersi kapsamında **C#** ve **.NET 10 Windows Forms** kullanılarak geliştirilen, **OpenCV** tabanlı masaüstü yüz tespiti ve temel benzerlik karşılaştırma uygulamasıdır.
 
-Bu Windows masaüstü uygulaması, OpenCV kullanarak seçilen bir resimde veya kameradan alınan görüntüde yüzleri tespit eder. İsteğe bağlı olarak, kullanıcının seçtiği yerel ve izinli örneklerden iki veya daha fazla etiketi eğitir ve en yakın LBP histogram eşleşmesini yaklaşık benzerlik yüzdesiyle gösterir. Görüntüler ağ üzerinden gönderilmez.
+## 📸 Ekran Görüntüleri
 
-## Kullanılan teknolojiler
+> *Not: Uygulama canlı kamera üzerinden yüz doğrulamayı desteklemektedir; ancak macOS üzerinde UTM sanal makinesi kullanıldığı ve Mac kamerası sanal makineye aktarılamadığı için testler ve ekran görüntüleri fotoğraf (görüntü dosyası) üzerinden alınmıştır.*
 
-- C# ve .NET 10 (`net10.0-windows`)
-- Windows Forms
-- OpenCvSharp4 4.10.0.20240616
-- OpenCvSharp4.runtime.win 4.10.0.20240616
-- Magick.NET-Q8-AnyCPU 15.1.1 (image decoding, including AVIF)
-- Yüz tespiti için Haar Cascade; etiketleme demosu için 8 komşulu LBP histogramı ve ki-kare uzaklığı
+### Resim Ekleme
+![resim ekleme](images/addphoto.png)
 
-## Kurulum ve çalıştırma
+### İki Fotoğraf Karşılaştırma ve Benzerlik Yüzdesi
+![Karşılaştırma Ekran Görüntüsü](images/ccompare.png)
 
-1. Windows'ta .NET 10 SDK'yı ve Visual Studio 2026'nın .NET masaüstü geliştirme bileşenlerini kurun.
-2. `YMH219-FaceRecognition.slnx` dosyasını Visual Studio'da açıp NuGet paketlerinin geri yüklenmesini bekleyin.
-3. Projeyi çalıştırın. Haar Cascade yüz algılama modeli uygulamayla birlikte gelir ve otomatik yüklenir; XML dosyası seçmeniz gerekmez.
-4. **Add image 1** ile ilk fotoğrafı seçin, adını yazın ve **Save face** düğmesine basın.
-5. **Add image 2** ile karşılaştırma fotoğrafını seçin ve **Compare** düğmesine basın. Uygulama sonucu ve yaklaşık benzerlik yüzdesini gösterir.
-6. İsteğe bağlı kamera kullanımı için **Start camera** ve **Stop camera** düğmeleri bulunur. Kamera UTM gibi sanal makinelerde misafire aktarılmış olmalıdır.
-7. İsteğe bağlı klasör tabanlı etiket eğitimi için **Choose samples** ve **Train labels** düğmelerini kullanın. Eğitim her uygulama açılışında yeniden yapılır.
+Uygulama, seçilen bir resim dosyasında veya kameradan alınan canlı görüntüde yüzleri tespit eder. İsteğe bağlı olarak kullanıcının seçtiği yerel ve izinli örnek klasörlerinden iki veya daha fazla etiketi eğitir ve en yakın LBP histogram eşleşmesini yaklaşık benzerlik yüzdesiyle gösterir. Tüm görüntüler tamamen yerel olarak işlenir ve ağ üzerinden hiçbir yere gönderilmez.
 
-Kamera açılamazsa başka bir uygulamanın kamerayı kullanmadığını ve Windows kamera izinlerini kontrol edin.
+---
 
-## Yerel örnek klasörü
+## 🛠️ Kullanılan Teknolojiler ve NuGet Paketleri
 
-Her alt klasör bir etikettir. En az iki etikette yüz bulunan görüntüler gerekir. Görüntü dosyaları AVIF, BMP, JPEG, PNG veya TIFF olabilir. Her görüntüde bir yüz olması önerilir; birden fazla yüz varsa eğitimde en büyük yüz bölgesi kullanılır. Yüz bulunmayan veya okunamayan destekli görüntüler atlanır.
+* **Programlama Dili:** C#
+* **Platform & Framework:** .NET 10 (`net10.0-windows`) / Windows Forms (WinForms)
+* **Algoritmalar:** Yüz tespiti için **Haar Cascade**; etiketleme demosu için **8 komşulu LBP histogramı** ve **ki-kare (Chi-Square) uzaklığı**
+* **NuGet Paketleri:**
+  * `OpenCvSharp4` (`4.10.0.20240616`)
+  * `OpenCvSharp4.runtime.win` (`4.10.0.20240616`)
+  * `Magick.NET-Q8-AnyCPU` (`15.1.1`) — AVIF dâhil geniş görüntü formatı desteği için
+* **Geliştirme Ortamı (IDE):** Visual Studio 2026
+* **Sürüm Kontrolü:** Git & GitHub
+
+---
+
+## 🚀 Kurulum ve Çalıştırma Adımları
+
+### 1. Kurulum
+1. **Gereksinimler:** Bilgisayarınızda Windows işletim sistemi, **.NET 10 SDK** ve **Visual Studio 2026** (.NET masaüstü geliştirme bileşenleriyle) kurulu olmalıdır.
+2. **Depoyu Klonlayın:**
+   ```bash
+   git clone [https://github.com/azekra/YMH219-FaceRecognition.git](https://github.com/azekra/YMH219-FaceRecognition.git)
+   ```
+3. **Projeyi Açın ve Paketleri Yükleyin:**
+   `YMH219-FaceRecognition.slnx` dosyasını **Visual Studio 2026** ile açın ve NuGet paketlerinin geri yüklenmesini (Restore) bekleyin.
+4. **Çalıştırın:**
+   Üst menüden **Başlat (Start)** butonuna tıklayın veya `F5` tuşuna basın. *Haar Cascade* yüz algılama modeli uygulamayla birlikte gelir ve otomatik yüklenir; harici XML dosyası seçmeniz gerekmez.
+
+### 2. Uygulama Kullanımı
+* **İki Fotoğraf Karşılaştırma:** `Add image 1` ile ilk fotoğrafı seçin, adını yazıp `Save face` düğmesine basın. Ardından `Add image 2` ile karşılaştırma fotoğrafını seçip `Compare` düğmesine tıklayın; uygulama sonucu ve yaklaşık benzerlik yüzdesini gösterecektir.
+* **Canlı Kamera (İsteğe Bağlı):** `Start camera` ve `Stop camera` düğmeleri ile kamerayı yönetebilirsiniz. Kamera açılamazsa başka bir uygulamanın kamerayı kullanmadığını ve Windows kamera izinlerini kontrol edin (UTM gibi sanal makinelerde kamera misafire aktarılmış olmalıdır).
+* **Klasör Tabanlı Etiket Eğitimi (İsteğe Bağlı):** `Choose samples` ve `Train labels` düğmelerini kullanın. Eğitim örnekleri bellekte tutulur ve her uygulama açılışında yeniden yapılır.
+
+### 📂 Yerel Örnek Klasörü Yapısı
+Her alt klasör bir etiketi temsil eder. En az iki etikette yüz bulunan görüntüler (AVIF, BMP, JPEG, PNG veya TIFF) gereklidir. Birden fazla yüz içeren görüntülerde yalnızca en büyük yüz bölgesi kullanılır:
 
 ```text
 dataset/
-  VolunteerA/
-	sample-01.jpg
-	sample-02.jpg
-  VolunteerB/
-	sample-01.jpg
-	sample-02.jpg
+├── VolunteerA/
+│   ├── sample-01.jpg
+│   └── sample-02.jpg
+└── VolunteerB/
+    ├── sample-01.jpg
+    └── sample-02.jpg
 ```
 
-Etiket adları klasör adlarından alınır. Eğitim örnekleri uygulama belleğinde tutulur; kalıcı model dosyası oluşturulmaz.
+---
 
-## Temel özellikler
+## ✨ Uygulamanın Temel Özellikleri
 
-- Resim dosyasından yüz tespiti ve dikdörtgen çizimi
-- İki fotoğrafı karşılaştırma, saklanan adla eşleşme sonucu ve yaklaşık benzerlik yüzdesi
-- Kamera başlatma/durdurma ve çoklu yüz tespiti
-- Kullanıcının yerel etiket klasörleriyle temel LBP benzerlik eşleştirmesi
-- Tahmin etiketi ve yaklaşık benzerlik yüzdesi
-- Eksik model, okunamayan görüntü ve kamera hatalarını uygulama içinde bildirme
-- Görüntüleri yerel işleme; çevrimiçi servis veya uzaktaki kimlik kaynağı kullanmama
+* **Resimden Yüz Tespiti:** Seçilen görüntü dosyasında yüzleri algılama ve dikdörtgen ile işaretleme.
+* **Fotoğraf Karşılaştırma:** İki fotoğrafı karşılaştırarak saklanan adla eşleşme sonucunu ve yaklaşık benzerlik yüzdesini hesaplama.
+* **Canlı Kamera Desteği:** Kamera başlatma/durdurma ve gerçek zamanlı çoklu yüz tespiti.
+* **Yerel Etiket Eğitimi:** Kullanıcının yerel klasörleriyle temel LBP histogram benzerlik eşleştirmesi, tahmin etiketi ve yaklaşık benzerlik yüzdesi gösterimi.
+* **Hata Yönetimi:** Eksik model, okunamayan görüntü ve kamera erişim hatalarını uygulama içinde anlaşılır şekilde bildirme.
+* **Tam Yerel İşleme:** Çevrimiçi servis veya harici kimlik kaynağı kullanmadan tüm görüntüleri cihaz üzerinde işleme.
 
-## Ekran görüntüleri
+---
 
-Teslimden önce uygulamayı çalıştırıp aşağıdaki iki gerçek ekran görüntüsünü ekleyin; örnek kişi görüntülerinde yalnızca izin alınmış gönüllüleri kullanın.
+## 📝 Bilinen Sınırlamalar, Geliştirme ve Gizlilik Notları
 
-1. Ana pencere ve ilk seçilmiş görüntüde işaretlenmiş yüz: **TODO — ekran görüntüsünü buraya ekleyin.**
-2. İki fotoğrafın karşılaştırma sonucu ve benzerlik yüzdesi: **TODO — ekran görüntüsünü buraya ekleyin.**
+* **Benzerlik Skoru:** LBP eşleşme yüzdesi sezgisel bir benzerlik değeridir; istatistiksel güven skoru veya kimlik doğrulama yerine geçmez. `Unknown` eşiği de yalnızca gösterim amaçlıdır.
+* **Çevresel Etkenler:** Sonuçlar ışık, yüz açısı, görüntü kalitesi ve örnek çeşitliliğinden etkilenir. Bu çalışma güvenlik, gözetim veya gerçek kişileri uzaktan tanıma amacıyla kullanılmamalıdır.
+* **Bellek ve Donanım:** Eğitim her başlatmada tekrarlanır, kalıcı model dosyası oluşturulmaz ve örnek görüntülerden yalnızca en büyük tespit edilen yüz kullanılır. Canlı kamera için varsayılan kamera indeksi `0` kullanılır.
+* **Gizlilik ve Güvenli Kullanım:** Yalnızca ders kapsamında, yerel ortamda ve açık rıza alınmış gönüllü örnekleri kullanılmalıdır. Kamuya açık alanlarda izinsiz takip veya gizli görüntü toplama amacıyla kullanılmamalıdır. Yüz görüntüleri ve örnek klasörü kesinlikle GitHub deposuna eklenmemelidir.
 
-## Bilinen sınırlamalar ve geliştirme notları
+---
 
-- LBP eşleşme yüzdesi sezgisel bir benzerlik değeridir; istatistiksel güven skoru veya kimlik doğrulama değildir. `Unknown` eşiği de gösterim amaçlıdır.
-- Sonuçlar ışık, yüz açısı, görüntü kalitesi ve örnek çeşitliliğinden etkilenir. Bu çalışma güvenlik, gözetim veya gerçek kişileri uzaktan tanıma için kullanılmamalıdır.
-- Eğitim her başlatmada tekrarlanır; örnek görüntülerden yalnızca en büyük tespit edilen yüz kullanılır.
-- Canlı kamera için varsayılan kamera indeksi `0` kullanılır. Haar Cascade modeli uygulama çıktısına kopyalanır ve kullanıcıdan ayrı seçim istenmez.
+## 👨‍💻 Geliştirici Bilgileri
 
-## Gizlilik ve güvenli kullanım
-
-Yalnızca ders kapsamında, yerel ortamda ve açık rıza alınmış gönüllü örnekleri kullanın. Kamuya açık alanlarda izinsiz takip, gizlice görüntü toplama veya kişileri uzaktan izleme amacıyla kullanmayın. Yüz görüntülerini depoya eklemeyin veya GitHub'a göndermeyin; örnek klasörünü depo dışında tutun.
-
-## Öğrenci bilgileri
-
-- Adı-soyadı: **TODO — kendi adınızı yazın**
-- Öğrenci numarası: **TODO — kendi numaranızı yazın**
+* **Ad Soyad:** [Enes Zukra]
+* **Öğrenci Numarası:** [250541616]
